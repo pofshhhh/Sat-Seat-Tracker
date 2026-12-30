@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAT Seat Tracker</title>
+<meta name="description" content="See which SAT test centers still have seats, in Mongolia or any other country.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffc45c' stroke='%23b3324f' stroke-width='3'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<style>
+/* The panel is an answer sheet: pale paper, red drop-out ink, bubbles. */
+:root { --paper:#f4f3f1; --ink:#1f2635; --soft:#5a6172; --form:#b3324f; --rule:#e2c3c9; --tint:#f7e6e8; --lamp:#ffc45c; }
+* { box-sizing:border-box; margin:0; }
+[hidden] { display:none !important; }
+html, body { height:100%; }
+body { font:400 15px/1.45 Archivo, "Segoe UI", sans-serif; color:var(--ink); background:#2b364c; display:grid; grid-template-columns:minmax(0,1fr) 400px; }
+button, select { font:inherit; color:inherit; }
+:focus-visible { outline:3px solid var(--form); outline-offset:2px; }
+
+#sheet { background:var(--paper); height:100dvh; display:flex; flex-direction:column; min-width:0; }
+header { padding:20px 20px 16px; border-bottom:2px solid var(--form); }
+h1 { font-size:21px; font-weight:700; line-height:1.2; }
+label { display:block; margin:14px 0 4px; color:var(--form); font-size:13px; font-weight:600; }
+select { width:100%; height:44px; padding:0 10px; font-size:17px; font-weight:600; background:#fff; border:1.5px solid var(--form); border-radius:4px; }
+
+#dates { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+#dates button { flex:1 1 100px; min-height:52px; padding:6px 8px; text-align:left; background:none; border:1.5px solid var(--rule); border-radius:4px; cursor:pointer; line-height:1.25; font-weight:600; }
+#dates button:hover { border-color:var(--form); }
+#dates button[aria-pressed=true] { background:var(--form); border-color:var(--form); color:#fff; }
+#dates small { display:block; font-weight:400; font-size:13px; }
+#scan { margin-top:8px; font-size:13px; color:var(--soft); }
+
+#result { padding:16px 20px; border-bottom:1px solid var(--rule); }
+#headline { font-size:25px; font-weight:700; line-height:1.15; font-stretch:88%; }
+#checked { margin-top:4px; font-size:13px; color:var(--soft); }
+#hint { margin-top:10px; background:none; border:0; padding:4px 0; color:var(--form); font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
+#news { padding:14px 20px; border:0; border-bottom:2px solid var(--ink); background:var(--lamp); font-weight:700; text-align:left; cursor:pointer; }
+.actions { display:flex; gap:8px; margin-top:12px; }
+.actions > * { flex:1; min-height:44px; display:grid; place-items:center; padding:0 10px; border:1.5px solid var(--form); border-radius:4px; background:none; color:var(--form); font-weight:600; text-decoration:none; text-align:center; cursor:pointer; }
+.actions > *:hover { background:var(--tint); }
+#sound[aria-pressed=true] { background:var(--lamp); border-color:var(--ink); color:var(--ink); }
+
+#list { flex:1; overflow-y:auto; padding-bottom:20px; }
+#list h2 { position:sticky; top:0; z-index:1; padding:8px 20px; background:var(--tint); color:var(--form); font-size:13px; font-weight:700; display:flex; justify-content:space-between; }
+#list h2 span { font-weight:500; }
+#list button { width:100%; display:grid; grid-template-columns:20px 1fr auto; gap:12px; align-items:start; padding:11px 20px; text-align:left; background:none; border:0; border-bottom:1px solid var(--rule); cursor:pointer; }
+#list button:hover, #list button[aria-current=true] { background:#fff; }
+#list b { display:block; font-weight:600; font-stretch:85%; overflow-wrap:anywhere; }
+#list small { display:block; font-size:13px; color:var(--soft); font-stretch:85%; overflow-wrap:anywhere; }
+#list i { width:20px; height:20px; border:2px solid var(--form); border-radius:50%; background:var(--ink); margin-top:1px; }
+#list .open i { background:var(--lamp); }
+#list em { font-style:normal; font-size:13px; font-weight:600; color:var(--soft); }
+#list .open em { color:var(--ink); background:var(--lamp); padding:0 7px; border-radius:3px; }
+
+#hall { position:relative; min-width:0; height:100dvh; }
+canvas { display:block; width:100%; height:100%; cursor:grab; }
+canvas:active { cursor:grabbing; }
+#legend { position:absolute; left:20px; bottom:18px; color:#fff; font-size:14px; text-shadow:0 1px 6px #141a28; pointer-events:none; }
+#legend p + p { margin-top:2px; }
+#legend u { display:inline-block; width:11px; height:11px; margin-right:9px; border-radius:50%; background:#1b2233; border:1.5px solid #c3cad8; }
+#legend .on { background:var(--lamp); border-color:var(--lamp); box-shadow:0 0 10px 3px #ffb54a99; }
+#overview { position:absolute; right:20px; bottom:18px; min-height:44px; padding:0 16px; border-radius:4px; border:0; background:var(--paper); font-weight:600; cursor:pointer; }
+#tip { position:absolute; left:0; top:0; max-width:260px; padding:8px 11px; background:var(--paper); border-radius:4px; font-size:14px; line-height:1.3; pointer-events:none; }
+#tip b { display:block; font-weight:600; font-stretch:85%; }
+
+@media (max-width:820px) {
+  html, body { height:auto; }
+  body { display:block; background:var(--paper); }
+  #hall { height:44dvh; }
+  #sheet { height:auto; }
+  #list { overflow:visible; }
+  #legend { left:14px; bottom:10px; font-size:13px; }
+  #overview { right:14px; bottom:10px; }
+}
+</style>
+</head>
+<body>
+<section id="hall" aria-label="3D view of the test centers">
+  <canvas aria-hidden="true"></canvas>
+  <div id="legend"><p><u class="on"></u>Lamp on: seats open</p><p><u></u>Someone sitting: full</p></div>
+  <button id="overview" hidden>See all desks</button>
+  <div id="tip" hidden></div>
+</section>
+<main id="sheet">
+  <header>
+    <h1>SAT Seat Tracker</h1>
+    <label for="country">Country</label>
+    <select id="country"></select>
+    <div id="dates" role="group" aria-label="Test date"></div>
+    <p id="scan" role="status"></p>
+  </header>
+  <button id="news" role="alert" hidden></button>
+  <div id="result" hidden>
+    <p id="headline" role="status"></p>
+    <p id="checked"></p>
+    <button id="hint" hidden></button>
+    <div class="actions">
+      <button id="sound" aria-pressed="false">Turn on sound</button>
+      <a href="https://satsuite.collegeboard.org/sat/registration" target="_blank" rel="noopener">Register</a>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

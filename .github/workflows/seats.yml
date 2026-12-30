@@ -1,0 +1,22 @@
+name: Mongolia seat watch
+on:
+  schedule:
+    - cron: "4-59/10 * * * *" # GitHub starts these late when it is busy
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  actions: write
+concurrency: seat-watch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 cloud_watch.py
+      # GitHub switches schedules off after 60 days without commits; re-enabling is meant to restart that clock.
+      - run: gh api -X PUT "repos/$GH_REPO/actions/workflows/seats.yml/enable"
