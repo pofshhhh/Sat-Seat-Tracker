@@ -34,7 +34,7 @@ Seats come and go as people cancel, so leave `--watch` running if your date is f
 
 ## Around the clock
 
-`.github/workflows/seats.yml` checks Mongolia on GitHub's computers about every 10 minutes, so nothing has to stay on. When a center opens, it comments on the issue labelled `seat-watch` and mentions the repo owner, and GitHub emails them. Close that issue to stop it. In your own copy, turn on Actions and change `COUNTRY` in `cloud_watch.py`.
+`.github/workflows/seats.yml` checks Mongolia on GitHub's computers, so nothing has to stay on. It asks for every 10 minutes, but GitHub often starts it hours late; any hourly scheduler can fill the gaps with `python cloud_watch.py --new`, which prints only newly opened centers. When a center opens, it comments on the issue labelled `seat-watch` and mentions the repo owner, and GitHub emails them. Close that issue to stop it. In your own copy, turn on Actions and change `COUNTRY` in `cloud_watch.py`.
 
 Tests: `python test_sat_seats.py`, `python test_cloud_watch.py` and `node test_web.mjs`
 

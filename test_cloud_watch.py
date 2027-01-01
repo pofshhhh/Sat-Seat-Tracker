@@ -51,7 +51,21 @@ assert "School 2" in run({day: two})[0]
 assert [len(run("down")) for _ in range(5)] == [0, 0, 1, 0, 0]  # an outage is reported once
 assert run({day: two}) == []  # and does not repeat old news afterwards
 assert run({day: full}) == [] and len(run({day: one})) == 1  # full, then open again: mail
+
+
+def printed(new):
+    global replies
+    replies = new
+    w.public_issues = lambda: [issue]
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        w.print_new()
+    return out.getvalue()
+
+
+assert "NOTHING NEW" in printed({day: one})
+assert "School 2" in printed({day: two}) and "School 1" not in printed({day: two})
 issue["state"] = "closed"
+assert "closed" in printed({day: two})
 assert run({day: two}) == []  # closed issue: off
 issue = None
 assert "School 1" in run({day: one})[0]  # seats already open on the very first check

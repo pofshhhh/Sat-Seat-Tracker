@@ -3,12 +3,17 @@
 One issue labelled "seat-watch" is the notebook: its body holds what was open last time, and a comment
 that mentions the repo owner is posted when a center opens, which GitHub sends as an email.
 Close that issue to stop the checks and the emails.
+
+GitHub often starts the schedule hours late, so `python cloud_watch.py --new` lets another scheduler check in
+between: it only prints the centers that opened since the notebook was last written, and changes nothing.
 """
 import datetime as dt
 import json
 import os
 import re
 import subprocess
+import sys
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from sat_seats import fetch, open_codes, saturdays
@@ -49,20 +54,48 @@ def news_text(news, owner):
 
 
 def body_text(state):
-    lines = ["Checked automatically about every 10 minutes. Close this issue to stop the checks and the emails.", ""]
+    lines = ["Checked automatically, day and night. Close this issue to stop the checks and the emails.", ""]
     lines += [f"- {nice(d)}: {len(codes)} centers open" if codes else f"- {nice(d)}: all full" for d, codes in sorted(state["open"].items())]
     lines += ["", f"Last check: {dt.datetime.now(UB):%Y-%m-%d %H:%M} Ulaanbaatar time", "", f"<!-- state {json.dumps(state)} -->"]
     return "\n".join(lines)
 
 
+def notebook(issues):
+    return next((i for i in issues if i["user"]["login"] == "github-actions[bot]"), None)
+
+
+def read_state(issue):
+    return json.loads(re.search(r"<!-- state (.*) -->", issue["body"])[1])
+
+
+def public_issues():
+    url = f"https://api.github.com/repos/pofshhhh/Sat-Seat-Tracker/issues?labels={LABEL}&state=all"
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return json.load(r)
+
+
+def print_new():
+    issue = notebook(public_issues())
+    if issue["state"] == "closed":
+        print("NOTHING NEW (the seat-watch issue is closed)")
+        return
+    today = dt.datetime.now(UB).date().isoformat()
+    old = {d: codes for d, codes in read_state(issue)["open"].items() if d >= today}
+    _, news = compare(old, {d: centers for d in old if (centers := fetch(d, COUNTRY))})
+    for date, centers in sorted(news.items()):
+        for c in centers:
+            print(f"NEW | {nice(date)} | {c['name']} | {c['city'].strip()} | center code {c['code']}")
+    if not news:
+        print(f"NOTHING NEW ({len(old)} dates checked)")
+
+
 def main():
     owner = os.environ["GITHUB_REPOSITORY_OWNER"]
-    found = json.loads(gh("api", f"repos/{{owner}}/{{repo}}/issues?labels={LABEL}&state=all"))
-    issue = next((i for i in found if i["user"]["login"] == "github-actions[bot]"), None)
+    issue = notebook(json.loads(gh("api", f"repos/{{owner}}/{{repo}}/issues?labels={LABEL}&state=all")))
     if issue and issue["state"] == "closed":
         print("The seat-watch issue is closed, so nothing is checked.")
         return
-    state = json.loads(re.search(r"<!-- state (.*) -->", issue["body"])[1]) if issue else {"open": {}, "scanned": "", "fails": 0}
+    state = read_state(issue) if issue else {"open": {}, "scanned": "", "fails": 0}
 
     today = dt.datetime.now(UB).date()
     state["open"] = {d: codes for d, codes in state["open"].items() if d >= today.isoformat()}
@@ -104,4 +137,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    print_new() if sys.argv[1:] == ["--new"] else main()
